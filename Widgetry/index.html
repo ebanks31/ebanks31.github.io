@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widgetry packs</title>
+<meta name="description" content="Featured packs of home-screen widgets, combos, stacks and quotes for the Widgetry app. Scan a code or tap a pack to add it on your Android phone.">
+<link rel="icon" href="data:,">
+<style>
+/* Featured packs for Widgetry (docs/packs.json, written from src/packCatalog.ts by __tests__/packSite.test.ts). */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f7,#0a0a0f);--card:light-dark(#fff,#14141c);--ink:light-dark(#111118,#f2f1f7);--soft:light-dark(#4a4a5c,#a3a2b8);--line:light-dark(#dcdce4,#23232f);--pick:#5b4ee0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 16px 56px;display:grid;gap:28px}
+h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05}
+.lead{color:var(--soft);max-width:65ch;margin:8px 0 0}
+.doors{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.door{border-radius:20px;padding:18px;color:#fff;display:grid;gap:4px}
+.door b{font-size:20px}
+.packs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:16px}
+.pack{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;display:grid}
+.cover{height:84px}
+.in{padding:14px;display:grid;gap:8px}
+.in h2{margin:0;font-size:19px}
+.in p{margin:0;color:var(--soft);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:12px;padding:3px 9px;background:light-dark(#ececf3,#1c1c26)}
+.dot{width:8px;height:8px;border-radius:4px;display:inline-block}
+.qr{background:#fff;border-radius:12px;padding:8px}
+.qr svg{width:100%;height:auto;display:block}
+.btn{display:flex;align-items:center;justify-content:center;min-height:46px;border-radius:12px;font-weight:800;text-decoration:none;background:var(--pick);color:#fff}
+.note{color:var(--soft);font-size:14px}
+a:focus-visible{outline:3px solid #ffd45e;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Widgetry packs</h1>
+    <p class="lead">Sets of home-screen widgets, combos, stack widgets and quotes. Scan a code with your Android phone’s camera, or open a pack on your phone, and Widgetry shows what’s in it before anything is added.</p>
+  </header>
+  <section class="doors">
+    <div class="door" style="background:#5b4ee0"><b>Import a pack</b><span>Scan a code below, open a pack link, or in the app go to My Widgets › Import packs.</span></div>
+    <div class="door" style="background:#ff9a52;color:#20100a"><b>Create your own</b><span>With Widgetry Pro, pick your widgets in My Widgets › Import packs › Create a pack and share one QR code or link.</span></div>
+  </section>
+  <section>
+    <h2 style="margin:0 0 12px">Featured packs</h2>
+    <div class="packs" id="packs"><p class="note">Loading packs…</p></div>
+  </section>
+  <p class="note">Starred Gallery widgets in a pack add free. Created widgets, combos, stacks and quotes need Widgetry Pro. <a href="https://play.google.com/store/apps/details?id=com.widgetry">Get Widgetry on Google Play</a>.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<script>
+{
+const KIND = { star: ['starred', '#FFD45E'], widget: ['widgets', '#7FD1FF'], stack: ['stacks', '#FFB86B'], quote: ['quotes', '#C9A8FF'], combo: ['combos', '#FF8FA3'] };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const hex = s => (/^#[0-9a-f]{6}$/i.test(s) ? s : '#8B7BFF');
+const svgFor = text => {
+  try { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 3, margin: 4, scalable: true }); }
+  catch (e) { return '<p class="note" style="color:#333">Too long for one code: open the pack instead.</p>'; }
+};
+fetch('packs.json')
+  .then(r => r.json())
+  .then(list => {
+    document.getElementById('packs').innerHTML = list.map(p => `
+      <article class="pack">
+        <div class="cover" style="background:linear-gradient(120deg,${hex(p.cover)},${hex(p.cover)}55)"></div>
+        <div class="in">
+          <h2>${esc(p.name)}</h2>
+          <p>${esc(p.about)}</p>
+          <div class="chips">${Object.keys(KIND).filter(k => p.counts[k]).map(k => `<span class="chip"><span class="dot" style="background:${KIND[k][1]}"></span>${p.counts[k]} ${KIND[k][0]}</span>`).join('')}</div>
+          <div class="qr" aria-label="QR code for ${esc(p.name)}">${svgFor(p.code)}</div>
+          <p class="note">Scan in Widgetry › Import packs › Scan.</p>
+          <a class="btn" href="${esc(p.link)}">Open pack</a>
+        </div>
+      </article>`).join('');
+  })
+  .catch(() => { document.getElementById('packs').innerHTML = '<p class="note">Couldn’t load the packs. Try again in a moment.</p>'; });
+}
+</script>
+</body>
+</html>

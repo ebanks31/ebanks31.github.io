@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Widgetry pack</title>
+<meta name="description" content="A pack of home-screen widgets for the Widgetry app. Open it on your Android phone to add them.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<style>
+/* The pack page a Widgetry pack link opens (src/packs.ts PACK_LINK_BASE). Everything after # stays in
+   this browser: the page reads the pack from the link itself and sends it nowhere. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f7,#0a0a0f);--card:light-dark(#fff,#14141c);--ink:light-dark(#111118,#f2f1f7);--soft:light-dark(#4a4a5c,#a3a2b8);--line:light-dark(#dcdce4,#23232f);--pick:#5b4ee0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:880px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:20px}
+.top{display:flex;align-items:center;gap:10px;font-weight:800}.top a{color:inherit;text-decoration:none}
+.logo{width:32px;height:32px;border-radius:9px;background:linear-gradient(150deg,#5b4ee0,#ff7a59)}
+.hero{border-radius:22px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.cover{height:120px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.cover span{border-radius:10px}
+.body{padding:18px 20px;display:grid;gap:8px}
+h1{margin:0;font-size:clamp(28px,5vw,40px);line-height:1.1}
+.by{color:var(--soft);font-weight:700;font-size:14px}
+.about{color:var(--soft);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:14px;padding:5px 11px;background:light-dark(#ececf3,#1c1c26);font-size:14px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:5px;display:inline-block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:20px;align-items:start}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+li b{flex:1;font-weight:600}
+.kind{font-size:13px;font-weight:800}
+.btn{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;font-weight:800;text-decoration:none;font-size:16px}
+.go{background:var(--pick);color:#fff}.play{background:light-dark(#ececf3,#1c1c26);color:var(--ink)}
+.qr{background:#fff;border-radius:16px;padding:12px;text-align:center;color:#333;font-size:13px}
+.qr canvas,.qr img{width:100%;height:auto;image-rendering:pixelated}
+.note{color:var(--soft);font-size:14px}
+.err{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+a:focus-visible{outline:3px solid #ffd45e;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="../"><span class="logo" style="display:inline-block;vertical-align:middle"></span> Widgetry packs</a></div>
+  <div id="pack"><div class="err">Reading the pack…</div></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"></script>
+<script>
+{
+const PLAY = 'https://play.google.com/store/apps/details?id=com.widgetry';
+const KIND = { star: ['Starred', '#FFD45E'], widget: ['Widget', '#7FD1FF'], stack: ['Stack', '#FFB86B'], quote: ['Quote', '#C9A8FF'], combo: ['Combo', '#FF8FA3'] };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const hex = s => (/^#[0-9a-f]{6}$/i.test(s) ? s : '#8B7BFF');
+const root = document.getElementById('pack');
+
+function bytesOf(b64) {
+  const s = b64.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '==='.slice((s.length + 3) % 4));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+async function inflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const text = await new Response(stream).text();
+  if (text.length > 262144) throw new Error('too big');
+  return JSON.parse(text);
+}
+function itemsOf(body) {
+  const designs = Array.isArray(body.d) ? body.d : [];
+  const kindOf = d => (d.kind === 'stack' ? 'stack' : d.kind === 'quote' ? 'quote' : 'widget');
+  if (body.k !== 'p') {
+    if (body.k === 'c') return [{ kind: 'combo', name: (body.l && body.l.name) || 'Combo' }];
+    return designs.map(d => ({ kind: body.s ? 'star' : kindOf(d), name: d.name || 'Widget' }));
+  }
+  const byId = new Map(designs.filter(d => d.i).map(d => [d.i, d]));
+  const looks = Array.isArray(body.l) ? body.l : [];
+  const stars = Array.isArray(body.s) ? body.s : [];
+  const order = Array.isArray(body.o) ? body.o : [];
+  const out = [];
+  for (const k of order) {
+    if (typeof k !== 'string') continue;
+    if (k.startsWith('design:')) { const d = byId.get(k.slice(7)); if (d) out.push({ kind: kindOf(d), name: d.name || 'Widget' }); }
+    else if (k.startsWith('look:')) { const l = looks.find(x => x.id === k.slice(5)); if (l) out.push({ kind: 'combo', name: l.name || 'Combo' }); }
+    else if (stars.includes(k)) out.push({ kind: 'star', name: 'Starred Gallery widget' });
+  }
+  if (!out.length) {
+    stars.forEach(() => out.push({ kind: 'star', name: 'Starred Gallery widget' }));
+    designs.forEach(d => out.push({ kind: kindOf(d), name: d.name || 'Widget' }));
+    looks.forEach(l => out.push({ kind: 'combo', name: l.name || 'Combo' }));
+  }
+  return out.slice(0, 200);
+}
+function qrInto(el, text) {
+  try {
+    const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+    el.insertAdjacentHTML('afterbegin', qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true }));
+  } catch (e) { el.insertAdjacentHTML('afterbegin', '<p>This link is too long for one QR code. Send the link instead.</p>'); }
+}
+function fail(msg) {
+  root.innerHTML = `<div class="err"><h1 style="font-size:24px">${esc(msg)}</h1><p class="note">A Widgetry pack link ends in # and a long code. Ask for the link again, or scan the pack’s QR code with your phone.</p><p><a class="btn play" href="../">See featured packs</a></p></div>`;
+}
+async function show() {
+  const payload = location.hash.slice(1);
+  if (!/^[A-Za-z0-9_-]{8,}$/.test(payload)) return fail('No pack in this link');
+  let body;
+  try { body = await inflate(bytesOf(payload)); } catch (e) { return fail('This pack link can’t be read'); }
+  if (!body || typeof body !== 'object' || typeof body.w !== 'number') return fail('This isn’t a Widgetry pack');
+  const m = body.m || {};
+  const name = body.k === 'p' ? m.n || 'Widgetry pack' : body.k === 'c' ? 'A Widgetry combo' : 'Widgetry widgets';
+  const items = itemsOf(body);
+  const counts = {};
+  items.forEach(i => (counts[i.kind] = (counts[i.kind] || 0) + 1));
+  const cover = hex(m.c);
+  const free = counts.star || 0;
+  document.title = `${name} · Widgetry pack`;
+  const blocks = Object.keys(KIND).filter(k => counts[k]).slice(0, 4).map(k => KIND[k][1]);
+  while (blocks.length < 4) blocks.push(cover + '88');
+  root.innerHTML = `
+    <section class="hero">
+      <div class="cover" style="background:${cover}40">${blocks.map(c => `<span style="background:${c}"></span>`).join('')}</div>
+      <div class="body">
+        <div class="by">Widgetry pack${m.b ? ' · by ' + esc(m.b) : ''}</div>
+        <h1>${esc(name)}</h1>
+        ${m.a ? `<p class="about">${esc(m.a)}</p>` : ''}
+        <div class="chips">${Object.keys(KIND).filter(k => counts[k]).map(k => `<span class="chip"><span class="dot" style="background:${KIND[k][1]}"></span>${counts[k]} ${esc(KIND[k][0].toLowerCase())}</span>`).join('')}</div>
+      </div>
+    </section>
+    <div class="grid">
+      <div style="display:grid;gap:12px">
+        <a class="btn go" id="open" href="widgetry://p#${payload}">Open in Widgetry</a>
+        <a class="btn play" href="${PLAY}">Get Widgetry on Google Play</a>
+        <p class="note">${items.length} ${items.length === 1 ? 'item' : 'items'}. ${free === items.length ? 'All of them add free.' : free ? `${free} starred ${free === 1 ? 'widget adds' : 'widgets add'} free; the rest need Widgetry Pro.` : 'Adding them needs Widgetry Pro.'} Nothing is added until you pick in the app.</p>
+        <ul>${items.map(i => `<li><span class="dot" style="background:${KIND[i.kind][1]}"></span><b>${esc(i.name)}</b><span class="kind" style="color:${KIND[i.kind][1]}">${KIND[i.kind][0]}</span></li>`).join('')}</ul>
+      </div>
+      <div class="qr" id="qr">On a computer? Scan this with your phone’s camera.</div>
+    </div>`;
+  qrInto(document.getElementById('qr'), location.href);
+}
+show();
+window.addEventListener('hashchange', show);
+}
+</script>
+</body>
+</html>
